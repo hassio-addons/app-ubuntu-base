@@ -35,7 +35,7 @@ RUN \
         ca-certificates=20260816ubuntu0.26.04.2 \
         curl=8.18.0-1ubuntu2.8 \
         jq=1.8.1-4ubuntu2 \
-        tzdata=2026e-0ubuntu0.26.04.1 \
+        tzdata=2026f-0ubuntu0.26.04.1 \
         xz-utils=5.8.3-1ubuntu0.1 \
     \
     && S6_ARCH="${BUILD_ARCH}" \

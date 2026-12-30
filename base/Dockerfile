@@ -32,9 +32,9 @@ RUN \
     apt-get update \
     \
     && apt-get install -y --no-install-recommends \
-        ca-certificates=20260816ubuntu0.26.04.2 \
-        curl=8.18.0-1ubuntu2.8 \
-        jq=1.8.1-4ubuntu2 \
+        ca-certificates=20261130ubuntu0.26.04.1 \
+        curl=8.18.0-1ubuntu2.9 \
+        jq=1.8.1-4ubuntu2.2 \
         tzdata=2026f-0ubuntu0.26.04.1 \
         xz-utils=5.8.3-1ubuntu0.1 \
     \

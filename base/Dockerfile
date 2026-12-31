@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ubuntu:resolute
+ARG BUILD_FROM=ubuntu:resolute@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 # hadolint ignore=DL3006
 FROM ${BUILD_FROM}
 
@@ -17,56 +17,67 @@ ENV \
     S6_BEHAVIOUR_IF_STAGE2_FAILS=2 \
     S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0 \
     S6_CMD_WAIT_FOR_SERVICES=1 \
+    S6_KILL_GRACETIME=1000 \
+    S6_VERBOSITY=1 \
     YARN_HTTP_TIMEOUT=1000000 \
     TERM="xterm-256color"
 
 # Set shell
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Install base system
+# Install base system. This also installs all updates Ubuntu has. The packages of
+# Ubuntu that matter most for security are listed as well, so each update to one
+# of them gets us a new image.
 ARG BUILD_ARCH=amd64
 ARG BASHIO_VERSION="v0.20.0"
 ARG S6_OVERLAY_VERSION="3.2.3.2"
 ARG TEMPIO_VERSION="2026.07.0"
+# hadolint ignore=DL3003
 RUN \
     apt-get update \
+    && apt-get upgrade -y \
     \
     && apt-get install -y --no-install-recommends \
         ca-certificates=20261130ubuntu0.26.04.1 \
         curl=8.18.0-1ubuntu2.9 \
         jq=1.8.1-4ubuntu2.2 \
+        libc6=2.43-2ubuntu2.9 \
+        libgnutls30t64=3.8.12-2ubuntu1.1 \
+        libssl3t64=3.5.5-1ubuntu3.8 \
+        perl-base=5.40.1-7ubuntu0.7 \
         tzdata=2026f-0ubuntu0.26.04.1 \
         xz-utils=5.8.3-1ubuntu0.1 \
+        zlib1g=1:1.3.dfsg+really1.3.1-1ubuntu3.2 \
     \
     && S6_ARCH="${BUILD_ARCH}" \
     && if [ "${BUILD_ARCH}" = "amd64" ]; then S6_ARCH="x86_64"; fi \
     \
-    && curl -L -s "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz" \
-        | tar -C / -Jxpf - \
-    \
-    && curl -L -s "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-${S6_ARCH}.tar.xz" \
-        | tar -C / -Jxpf - \
-    \
-    && curl -L -s "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-symlinks-noarch.tar.xz" \
-        | tar -C / -Jxpf - \
-    \
-    && curl -L -s "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-symlinks-arch.tar.xz" \
-        | tar -C / -Jxpf - \
+    && mkdir /tmp/s6-overlay \
+    && cd /tmp/s6-overlay \
+    && for file in noarch "${S6_ARCH}" symlinks-noarch symlinks-arch; do \
+        curl -f -L -s -S --retry 3 --remote-name-all \
+            "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-${file}.tar.xz" \
+            "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-${file}.tar.xz.sha256" \
+        && sha256sum -c "s6-overlay-${file}.tar.xz.sha256" \
+        && tar -C / -Jxpf "s6-overlay-${file}.tar.xz" \
+        || exit 1; \
+    done \
+    && cd / \
     \
     && mkdir -p /etc/fix-attrs.d \
     && mkdir -p /etc/services.d \
     \
-    && curl -J -L -o /tmp/bashio.tar.gz \
+    && curl -f -L -s -S --retry 3 -o /tmp/bashio.tar.gz \
         "https://github.com/hassio-addons/bashio/archive/${BASHIO_VERSION}.tar.gz" \
     && mkdir /tmp/bashio \
-    && tar zxvf \
+    && tar zxf \
         /tmp/bashio.tar.gz \
         --strip 1 -C /tmp/bashio \
     \
     && mv /tmp/bashio/lib /usr/lib/bashio \
     && ln -s /usr/lib/bashio/bashio /usr/bin/bashio \
     \
-    && curl -L -s -o /usr/bin/tempio \
+    && curl -f -L -s -S --retry 3 -o /usr/bin/tempio \
         "https://github.com/home-assistant/tempio/releases/download/${TEMPIO_VERSION}/tempio_${BUILD_ARCH}" \
     && chmod a+x /usr/bin/tempio \
     \

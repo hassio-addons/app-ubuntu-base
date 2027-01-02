@@ -1,0 +1,19 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Home Assistant Community App: Base Images
+# Leaves the time out of our log lines, if Home Assistant already adds it
+# ==============================================================================
+declare log_format
+
+# Without a Supervisor, or if the app picked its own format, there is nothing to do
+if [[ -z "${SUPERVISOR_SOCKET:-}${SUPERVISOR_TOKEN:-}" || -n "${LOG_FORMAT:-}" ]]; then
+    exit 0
+fi
+
+# This is the `log_format` in the configuration file of the app. Older versions of
+# the Supervisor don't know about it, and don't add the time either.
+if log_format=$(bashio::app.log_format) && [[ "${log_format}" != "plain" ]]; then
+    # Save the format so S6 can pick it up later
+    echo -n "{LEVEL}: {MESSAGE}" > /var/run/s6/container_environment/LOG_FORMAT
+fi

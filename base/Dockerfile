@@ -29,7 +29,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Ubuntu that matter most for security are listed as well, so each update to one
 # of them gets us a new image.
 ARG BUILD_ARCH=amd64
-ARG BASHIO_VERSION="v0.20.0"
+ARG BASHIO_VERSION="v0.21.0"
 ARG S6_OVERLAY_VERSION="3.2.3.2"
 ARG TEMPIO_VERSION="2026.07.0"
 # hadolint ignore=DL3003

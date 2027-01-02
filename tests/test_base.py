@@ -1,9 +1,12 @@
 """Tests for the base image, by running a small app that uses it."""
 
+import re
 import subprocess
 import time
+from dataclasses import replace
 
-from pytest_homeassistant_app import App, StartApp, wait_until
+import pytest
+from pytest_homeassistant_app import App, AppConfig, StartApp, wait_until
 
 
 def docker(*arguments: str) -> str:
@@ -74,6 +77,41 @@ async def test_uses_the_supervisor(start_app: StartApp) -> None:
     assert "App version: 1.0.0" in logs
     assert "Log level is set to DEBUG" in logs
     assert "using log level 6" in logs
+
+
+async def test_logs_the_time(start_app: StartApp) -> None:
+    """Log lines have the time if Home Assistant doesn't add it."""
+    app = await start_app()
+    await app.wait_for_log("Started")
+    logs = await app.logs()
+    assert re.search(r"^\[\d{2}:\d{2}:\d{2}\] INFO: .*Started", logs, re.MULTILINE), (
+        logs
+    )
+
+
+@pytest.mark.parametrize("log_format", ["timestamp", "verbose"])
+async def test_leaves_the_time_to_home_assistant(
+    start_app: StartApp, app_config: AppConfig, app_image: str, log_format: str
+) -> None:
+    """Log lines don't have the time if Home Assistant adds it already."""
+    config = replace(app_config, data={**app_config.data, "log_format": log_format})
+    app = await start_app(config=config, image=app_image)
+    await app.wait_for_log("Started")
+    logs = await app.logs()
+    assert re.search(r"^INFO: .*Started", logs, re.MULTILINE), logs
+
+
+async def test_keeps_the_log_format_of_the_app(
+    start_app: StartApp, app_config: AppConfig, app_image: str
+) -> None:
+    """An app that has its own format for log lines keeps that."""
+    config = replace(app_config, data={**app_config.data, "log_format": "timestamp"})
+    app = await start_app(
+        config=config, image=app_image, env={"LOG_FORMAT": "Mine: {MESSAGE}"}
+    )
+    await app.wait_for_log("Started")
+    logs = await app.logs()
+    assert re.search(r"^Mine: .*Started", logs, re.MULTILINE), logs
 
 
 async def test_works_without_a_supervisor(app_image: str) -> None:

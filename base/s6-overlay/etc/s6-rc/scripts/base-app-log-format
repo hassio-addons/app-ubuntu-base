@@ -13,9 +13,7 @@ fi
 
 # This is the `log_format` in the configuration file of the app. Older versions of
 # the Supervisor don't know about it, and don't add the time either.
-if log_format=$(
-    bashio::apps 'self' 'addons.self.log_format' '.log_format // "plain"'
-) && [[ "${log_format}" != "plain" ]]; then
+if log_format=$(bashio::app.log_format) && [[ "${log_format}" != "plain" ]]; then
     # Save the format so S6 can pick it up later
     echo -n "{LEVEL}: {MESSAGE}" > /var/run/s6/container_environment/LOG_FORMAT
 fi
